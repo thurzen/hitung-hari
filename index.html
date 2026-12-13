@@ -1,0 +1,939 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#f4f1ea" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#151816" media="(prefers-color-scheme: dark)">
+<meta name="description" content="Hitung jarak hari, tambah tanggal, hitung mundur, dan umur.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-192.png">
+<title>Hitung Hari</title>
+<style>
+  :root {
+    --bg: #f4f1ea;
+    --card: #fffdf8;
+    --ink: #1f2421;
+    --muted: #5d655f;
+    --line: #ddd7c9;
+    --accent: #1f6f5c;
+    --accent-ink: #ffffff;
+    --soft: #e3eee8;
+    --warn: #a4462f;
+    --nav: rgba(255, 253, 248, 0.92);
+    --radius: 16px;
+    --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #151816;
+      --card: #1e2320;
+      --ink: #eef0ea;
+      --muted: #a3ada5;
+      --line: #343b36;
+      --accent: #6fcfb4;
+      --accent-ink: #0f1512;
+      --soft: #24302a;
+      --warn: #f19a83;
+      --nav: rgba(30, 35, 32, 0.92);
+    }
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; background: var(--bg); color: var(--ink); }
+  body {
+    font-family: "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
+    line-height: 1.5;
+    min-height: 100dvh;
+    overscroll-behavior-y: none;
+  }
+  main {
+    max-width: 560px;
+    margin: 0 auto;
+    padding: calc(env(safe-area-inset-top) + 20px) 16px calc(env(safe-area-inset-bottom) + 96px);
+  }
+  h1 { font-size: 1.65rem; margin: 0 0 2px; letter-spacing: -0.015em; }
+  h2 { font-size: 1rem; margin: 24px 0 10px; }
+  .sub { color: var(--muted); margin: 0 0 18px; }
+
+  .view { display: none; }
+  .view.on { display: block; animation: rise 0.28s var(--ease); }
+  @keyframes rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+  @media (prefers-reduced-motion: reduce) { .view.on { animation: none; } }
+
+  .card {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 16px;
+  }
+  .card + .card { margin-top: 12px; }
+
+  label.f { display: block; font-size: 0.85rem; color: var(--muted); margin-bottom: 6px; }
+  input[type="date"], input[type="number"], input[type="text"], select {
+    width: 100%;
+    min-height: 48px;
+    padding: 10px 12px;
+    font: inherit;
+    font-size: 1rem;
+    color: var(--ink);
+    background: var(--bg);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    color-scheme: light dark;
+    appearance: none;
+  }
+  select {
+    background-image: linear-gradient(45deg, transparent 50%, var(--muted) 50%), linear-gradient(135deg, var(--muted) 50%, transparent 50%);
+    background-position: calc(100% - 18px) 21px, calc(100% - 13px) 21px;
+    background-size: 5px 5px;
+    background-repeat: no-repeat;
+    padding-right: 34px;
+  }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .field + .field, .field + .grid2, .grid2 + .field, .grid2 + .row { margin-top: 12px; }
+
+  button { font: inherit; cursor: pointer; color: var(--ink); }
+  .btn {
+    min-height: 44px;
+    padding: 0 14px;
+    border-radius: 12px;
+    border: 1px solid var(--line);
+    background: var(--card);
+    transition: transform 0.12s var(--ease), border-color 0.15s;
+  }
+  .btn:active { transform: scale(0.97); }
+  .btn.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 600; }
+  .btn.ghost { background: transparent; }
+  .btn.danger { color: var(--warn); }
+  .btn.small { min-height: 36px; padding: 0 12px; font-size: 0.9rem; }
+  :focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+
+  .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .row.between { justify-content: space-between; }
+  .row.end { justify-content: flex-end; }
+  .mt { margin-top: 12px; }
+
+  .switch { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 48px; cursor: pointer; }
+  .switch input { position: absolute; opacity: 0; pointer-events: none; }
+  .switch .track {
+    flex: none; width: 46px; height: 28px; border-radius: 14px; background: var(--line); position: relative;
+    transition: background 0.2s var(--ease);
+  }
+  .switch .track::after {
+    content: ""; position: absolute; top: 3px; left: 3px; width: 22px; height: 22px; border-radius: 50%;
+    background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,0.25); transition: transform 0.2s var(--ease);
+  }
+  .switch input:checked + .track { background: var(--accent); }
+  .switch input:checked + .track::after { transform: translateX(18px); }
+  .switch input:focus-visible + .track { outline: 3px solid var(--accent); outline-offset: 2px; }
+
+  .seg { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; background: var(--bg); border: 1px solid var(--line); border-radius: 12px; padding: 3px; }
+  .seg button {
+    min-height: 40px; border: 0; border-radius: 9px; background: transparent; color: var(--muted);
+    transition: background 0.2s var(--ease), color 0.2s;
+  }
+  .seg button[aria-pressed="true"] { background: var(--card); color: var(--ink); font-weight: 600; box-shadow: 0 1px 3px rgba(0,0,0,0.12); }
+
+  .chips { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; padding: 2px 0; }
+  .chips::-webkit-scrollbar { display: none; }
+  .chip {
+    flex: none; min-height: 36px; padding: 0 14px; border-radius: 18px; border: 1px solid var(--line);
+    background: var(--card); font-size: 0.9rem;
+  }
+  .chip:active { transform: scale(0.96); }
+
+  .result {
+    margin-top: 12px;
+    background: var(--soft);
+    border-radius: var(--radius);
+    padding: 22px 16px 18px;
+    text-align: center;
+  }
+  .big {
+    font-size: clamp(2.8rem, 15vw, 4.5rem);
+    font-weight: 700;
+    line-height: 1.05;
+    color: var(--accent);
+    font-variant-numeric: tabular-nums;
+    word-break: break-word;
+  }
+  .big.date { font-size: clamp(1.6rem, 7.5vw, 2.2rem); }
+  .unit { font-size: 1.05rem; margin-top: 4px; }
+  .note { color: var(--muted); font-size: 0.9rem; margin-top: 8px; }
+
+  dl { margin: 0; display: grid; grid-template-columns: 1fr auto; }
+  dt, dd { padding: 12px 0; border-top: 1px solid var(--line); margin: 0; }
+  dl > dt:first-child, dl > dt:first-child + dd { border-top: 0; }
+  dt { color: var(--muted); padding-right: 12px; }
+  dd { text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }
+
+  .list { list-style: none; margin: 0; padding: 0; }
+  .list li { display: flex; gap: 12px; align-items: center; padding: 12px 0; border-top: 1px solid var(--line); }
+  .list li:first-child { border-top: 0; }
+  .list .grow { flex: 1; min-width: 0; }
+  .list .title { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .list .meta { color: var(--muted); font-size: 0.88rem; }
+  .empty { color: var(--muted); text-align: center; padding: 28px 8px; }
+
+  .ev {
+    display: flex; align-items: center; gap: 14px; width: 100%; text-align: left;
+    background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px 16px;
+    transition: transform 0.12s var(--ease);
+  }
+  .ev:active { transform: scale(0.985); }
+  .ev + .ev { margin-top: 10px; }
+  .ev .count { flex: none; min-width: 64px; text-align: center; }
+  .ev .n { font-size: 1.6rem; font-weight: 700; line-height: 1; color: var(--accent); font-variant-numeric: tabular-nums; }
+  .ev .u { font-size: 0.78rem; color: var(--muted); }
+  .ev.past .n { color: var(--muted); }
+  .ev.today .n { font-size: 1.05rem; }
+
+  .fab {
+    position: fixed; right: max(16px, calc(50% - 264px)); bottom: calc(env(safe-area-inset-bottom) + 84px);
+    width: 56px; height: 56px; border-radius: 18px; border: 0; background: var(--accent); color: var(--accent-ink);
+    font-size: 1.8rem; line-height: 1; box-shadow: 0 6px 18px rgba(0,0,0,0.22); display: none;
+  }
+  .fab.on { display: block; }
+  .fab:active { transform: scale(0.94); }
+
+  nav.tabs {
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 10;
+    background: var(--nav); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+    border-top: 1px solid var(--line);
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+  nav.tabs .in { max-width: 560px; margin: 0 auto; display: grid; grid-template-columns: repeat(5, 1fr); }
+  nav.tabs button {
+    border: 0; background: transparent; min-height: 64px; display: flex; flex-direction: column; align-items: center;
+    justify-content: center; gap: 3px; color: var(--muted); font-size: 0.72rem;
+  }
+  nav.tabs svg { width: 24px; height: 24px; transition: transform 0.2s var(--ease); }
+  nav.tabs button[aria-current="page"] { color: var(--accent); font-weight: 600; }
+  nav.tabs button[aria-current="page"] svg { transform: translateY(-1px) scale(1.06); }
+
+  dialog {
+    border: 0; padding: 0; margin: auto auto 0; width: 100%; max-width: 560px; max-height: 90dvh;
+    background: var(--card); color: var(--ink); border-radius: 22px 22px 0 0;
+  }
+  dialog[open] { animation: sheet 0.3s var(--ease); }
+  dialog::backdrop { background: rgba(0,0,0,0.4); }
+  @keyframes sheet { from { transform: translateY(100%); } to { transform: none; } }
+  dialog form { padding: 10px 16px calc(env(safe-area-inset-bottom) + 16px); }
+  .grab { width: 40px; height: 5px; border-radius: 3px; background: var(--line); margin: 4px auto 12px; }
+  dialog h2 { margin-top: 0; font-size: 1.2rem; }
+
+  .toast {
+    position: fixed; left: 50%; bottom: calc(env(safe-area-inset-bottom) + 84px); transform: translate(-50%, 20px);
+    background: var(--ink); color: var(--bg); border-radius: 12px; padding: 10px 10px 10px 16px;
+    display: flex; gap: 12px; align-items: center; opacity: 0; pointer-events: none; z-index: 30;
+    transition: opacity 0.2s, transform 0.25s var(--ease); max-width: calc(100% - 32px);
+  }
+  .toast.on { opacity: 1; transform: translate(-50%, 0); pointer-events: auto; }
+  .toast button { background: transparent; border: 0; color: inherit; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; min-height: 36px; padding: 0 8px; }
+  #e-form .row.between > .row { margin-left: auto; }
+
+  .hint { font-size: 0.85rem; color: var(--muted); margin: 8px 0 0; }
+  .tag { display: inline-block; font-size: 0.75rem; padding: 1px 8px; border-radius: 10px; background: var(--soft); color: var(--accent); margin-left: 6px; vertical-align: 1px; }
+</style>
+</head>
+<body>
+<main>
+
+  <!-- ===== SELISIH ===== -->
+  <section class="view" id="v-selisih" aria-labelledby="t-selisih">
+    <h1 id="t-selisih">Selisih Tanggal</h1>
+    <p class="sub">Berapa hari di antara dua tanggal.</p>
+
+    <div class="card">
+      <div class="field">
+        <label class="f" for="s-a">Dari tanggal</label>
+        <input type="date" id="s-a">
+      </div>
+      <div class="row mt">
+        <button class="btn small" type="button" id="s-swap">⇅ Tukar</button>
+        <button class="btn small" type="button" id="s-today">Dari hari ini</button>
+      </div>
+      <div class="field mt">
+        <label class="f" for="s-b">Sampai tanggal</label>
+        <input type="date" id="s-b">
+      </div>
+      <label class="switch mt">
+        <span>Hitung juga hari terakhir</span>
+        <input type="checkbox" id="s-incl"><span class="track"></span>
+      </label>
+    </div>
+
+    <div class="result" aria-live="polite">
+      <div class="big" id="s-days">–</div>
+      <div class="unit">hari</div>
+      <div class="note" id="s-note"></div>
+    </div>
+
+    <div class="card">
+      <dl>
+        <dt>Tahun, bulan, hari</dt><dd id="s-ymd">–</dd>
+        <dt>Minggu</dt><dd id="s-weeks">–</dd>
+        <dt>Total bulan</dt><dd id="s-months">–</dd>
+        <dt>Jam</dt><dd id="s-hours">–</dd>
+        <dt>Hari kerja</dt><dd id="s-work">–</dd>
+        <dt>Akhir pekan</dt><dd id="s-weekend">–</dd>
+        <dt>Libur nasional</dt><dd id="s-hol">–</dd>
+      </dl>
+      <ul class="list" id="s-hol-list" style="margin-top:4px"></ul>
+    </div>
+    <div class="row end mt">
+      <button class="btn" type="button" id="s-share">Bagikan hasil</button>
+    </div>
+  </section>
+
+  <!-- ===== TAMBAH ===== -->
+  <section class="view" id="v-tambah" aria-labelledby="t-tambah">
+    <h1 id="t-tambah">Tambah / Kurangi</h1>
+    <p class="sub">Tanggal berapa setelah sekian hari.</p>
+
+    <div class="card">
+      <div class="field">
+        <label class="f" for="a-start">Mulai dari</label>
+        <input type="date" id="a-start">
+      </div>
+      <div class="seg mt" role="group" aria-label="Arah">
+        <button type="button" data-dir="1" aria-pressed="true">+ Tambah</button>
+        <button type="button" data-dir="-1" aria-pressed="false">− Kurangi</button>
+      </div>
+      <div class="grid2 mt">
+        <div>
+          <label class="f" for="a-n">Jumlah</label>
+          <input type="number" id="a-n" inputmode="numeric" min="0" step="1" value="30">
+        </div>
+        <div>
+          <label class="f" for="a-unit">Satuan</label>
+          <select id="a-unit">
+            <option value="d">Hari</option>
+            <option value="w">Minggu</option>
+            <option value="m">Bulan</option>
+            <option value="y">Tahun</option>
+            <option value="wd">Hari kerja</option>
+          </select>
+        </div>
+      </div>
+      <div class="chips mt" id="a-chips">
+        <button class="chip" type="button" data-n="7" data-u="d">7 hari</button>
+        <button class="chip" type="button" data-n="30" data-u="d">30 hari</button>
+        <button class="chip" type="button" data-n="40" data-u="d">40 hari</button>
+        <button class="chip" type="button" data-n="90" data-u="d">90 hari</button>
+        <button class="chip" type="button" data-n="100" data-u="d">100 hari</button>
+        <button class="chip" type="button" data-n="1" data-u="y">1 tahun</button>
+        <button class="chip" type="button" data-n="14" data-u="wd">14 hari kerja</button>
+      </div>
+    </div>
+
+    <div class="result" aria-live="polite">
+      <div class="big date" id="a-res">–</div>
+      <div class="note" id="a-note"></div>
+    </div>
+
+    <div class="card">
+      <dl>
+        <dt>Hari ke- dalam tahun</dt><dd id="a-doy">–</dd>
+        <dt>Minggu ke- (ISO)</dt><dd id="a-week">–</dd>
+        <dt>Weton</dt><dd id="a-weton">–</dd>
+        <dt>Status</dt><dd id="a-status">–</dd>
+      </dl>
+    </div>
+    <div class="row end mt">
+      <button class="btn" type="button" id="a-save">Simpan ke hitung mundur</button>
+    </div>
+  </section>
+
+  <!-- ===== HITUNG MUNDUR ===== -->
+  <section class="view" id="v-mundur" aria-labelledby="t-mundur">
+    <h1 id="t-mundur">Hitung Mundur</h1>
+    <p class="sub">Acara penting dan sisa harinya.</p>
+    <div id="m-list"></div>
+  </section>
+
+  <!-- ===== UMUR ===== -->
+  <section class="view" id="v-umur" aria-labelledby="t-umur">
+    <h1 id="t-umur">Umur</h1>
+    <p class="sub">Usia tepat dan ulang tahun berikutnya.</p>
+
+    <div class="card">
+      <div class="field">
+        <label class="f" for="u-birth">Tanggal lahir</label>
+        <input type="date" id="u-birth">
+      </div>
+      <div class="field">
+        <label class="f" for="u-at">Dihitung pada tanggal</label>
+        <input type="date" id="u-at">
+      </div>
+    </div>
+
+    <div class="result" aria-live="polite">
+      <div class="big" id="u-years">–</div>
+      <div class="unit">tahun</div>
+      <div class="note" id="u-note"></div>
+    </div>
+
+    <div class="card">
+      <dl>
+        <dt>Usia lengkap</dt><dd id="u-ymd">–</dd>
+        <dt>Total hari hidup</dt><dd id="u-days">–</dd>
+        <dt>Total minggu</dt><dd id="u-weeks">–</dd>
+        <dt>Total bulan</dt><dd id="u-months">–</dd>
+        <dt>Lahir hari</dt><dd id="u-dow">–</dd>
+        <dt>Weton</dt><dd id="u-weton">–</dd>
+        <dt>Ulang tahun berikutnya</dt><dd id="u-next">–</dd>
+        <dt>Hari ke-10.000</dt><dd id="u-10k">–</dd>
+      </dl>
+    </div>
+    <div class="row end mt">
+      <button class="btn" type="button" id="u-save">Simpan ulang tahun</button>
+    </div>
+  </section>
+
+  <!-- ===== LAINNYA ===== -->
+  <section class="view" id="v-lain" aria-labelledby="t-lain">
+    <h1 id="t-lain">Pengaturan</h1>
+    <p class="sub">Hari kerja, hari libur, dan cadangan data.</p>
+
+    <div class="card">
+      <label class="switch">
+        <span>Sabtu termasuk hari kerja</span>
+        <input type="checkbox" id="o-sat"><span class="track"></span>
+      </label>
+    </div>
+
+    <h2>Hari libur <span class="tag" id="o-hol-count">0</span></h2>
+    <div class="card">
+      <p class="hint" style="margin:0 0 10px">Dipakai untuk menghitung hari kerja. Daftar awal tahun 2026 adalah perkiraan, cocokkan dengan SKB resmi lalu ubah bila perlu.</p>
+      <div class="grid2">
+        <input type="date" id="o-hol-date" aria-label="Tanggal libur">
+        <input type="text" id="o-hol-name" placeholder="Nama libur" aria-label="Nama libur" maxlength="60">
+      </div>
+      <div class="row between mt">
+        <button class="btn ghost small" type="button" id="o-hol-reset">Kembalikan daftar awal</button>
+        <button class="btn primary small" type="button" id="o-hol-add">Tambah</button>
+      </div>
+      <div class="field mt">
+        <select id="o-hol-year" aria-label="Tampilkan tahun"></select>
+      </div>
+      <ul class="list mt" id="o-hol-list"></ul>
+    </div>
+
+    <h2>Cadangan data</h2>
+    <div class="card">
+      <p class="hint" style="margin:0 0 10px">Data tersimpan di HP ini saja. Simpan cadangan sebelum ganti HP atau hapus data browser.</p>
+      <div class="row">
+        <button class="btn" type="button" id="o-export">Simpan cadangan</button>
+        <button class="btn" type="button" id="o-import">Pulihkan dari file</button>
+        <input type="file" id="o-file" accept="application/json,.json" hidden>
+      </div>
+    </div>
+    <p class="hint" style="text-align:center;margin-top:20px">Hitung Hari v2.0 · bisa dipakai tanpa internet</p>
+  </section>
+</main>
+
+<button class="fab" id="fab" type="button" aria-label="Tambah acara">+</button>
+
+<nav class="tabs" aria-label="Menu utama">
+  <div class="in">
+    <button type="button" data-view="selisih">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4M8 15h8"/></svg>
+      Selisih
+    </button>
+    <button type="button" data-view="tambah">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg>
+      Tambah
+    </button>
+    <button type="button" data-view="mundur">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 3h10M7 21h10M8 3c0 5 8 5 8 9s-8 4-8 9M16 3c0 5-8 5-8 9s8 4 8 9"/></svg>
+      Mundur
+    </button>
+    <button type="button" data-view="umur">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 21h16M5 21v-7a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v7M5 16c2 1.5 4.5 1.5 7 0s5-1.5 7 0M12 12V8M12 5.5c.8-.8.8-1.7 0-2.5-.8.8-.8 1.7 0 2.5z"/></svg>
+      Umur
+    </button>
+    <button type="button" data-view="lain">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>
+      Atur
+    </button>
+  </div>
+</nav>
+
+<dialog id="sheet" aria-labelledby="e-title">
+  <form method="dialog" id="e-form">
+    <div class="grab"></div>
+    <h2 id="e-title">Acara baru</h2>
+    <div class="field">
+      <label class="f" for="e-name">Nama acara</label>
+      <input type="text" id="e-name" required maxlength="60" placeholder="Misal: Liburan ke Bali">
+    </div>
+    <div class="field">
+      <label class="f" for="e-date">Tanggal</label>
+      <input type="date" id="e-date" required>
+    </div>
+    <label class="switch mt">
+      <span>Ulangi setiap tahun</span>
+      <input type="checkbox" id="e-yearly"><span class="track"></span>
+    </label>
+    <div class="row between mt">
+      <button class="btn ghost danger" type="button" id="e-del">Hapus</button>
+      <div class="row">
+        <button class="btn ghost" type="button" id="e-cancel">Batal</button>
+        <button class="btn primary" type="submit" id="e-save">Simpan</button>
+      </div>
+    </div>
+  </form>
+</dialog>
+
+<div class="toast" id="toast" role="status" aria-live="polite"><span id="toast-msg"></span><button type="button" id="toast-btn" hidden>Urungkan</button></div>
+
+<script>
+'use strict';
+const DAY = 86400000;
+const $ = id => document.getElementById(id);
+const pad = n => String(n).padStart(2, '0');
+const num = n => n.toLocaleString('id-ID');
+const iso = d => d.getUTCFullYear() + '-' + pad(d.getUTCMonth() + 1) + '-' + pad(d.getUTCDate());
+function parse(v) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(v || '');
+  return m ? new Date(Date.UTC(+m[1], +m[2] - 1, +m[3])) : null;
+}
+function todayISO() { const n = new Date(); return n.getFullYear() + '-' + pad(n.getMonth() + 1) + '-' + pad(n.getDate()); }
+const today = () => parse(todayISO());
+const addDays = (d, n) => new Date(d.getTime() + n * DAY);
+const diff = (a, b) => Math.round((b - a) / DAY);
+function addMonths(d, n) {
+  const y = d.getUTCFullYear(), m = d.getUTCMonth() + n;
+  const last = new Date(Date.UTC(y, m + 1, 0)).getUTCDate();
+  return new Date(Date.UTC(y, m, Math.min(d.getUTCDate(), last)));
+}
+const fLong = new Intl.DateTimeFormat('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
+const fDate = new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
+const fShort = new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
+const fDow = new Intl.DateTimeFormat('id-ID', { weekday: 'long', timeZone: 'UTC' });
+
+// Tahun, bulan, hari yang tepat (aman untuk akhir bulan, misal 31 Jan -> 1 Mar)
+function breakdown(start, end) {
+  let k = (end.getUTCFullYear() - start.getUTCFullYear()) * 12 + (end.getUTCMonth() - start.getUTCMonth());
+  if (addMonths(start, k) > end) k--;
+  return { y: Math.floor(k / 12), m: k % 12, d: diff(addMonths(start, k), end), months: k };
+}
+function ymdText({ y, m, d }) {
+  const p = [];
+  if (y) p.push(y + ' tahun');
+  if (m) p.push(m + ' bulan');
+  if (d || !p.length) p.push(d + ' hari');
+  return p.join(' ');
+}
+
+// Weton Jawa: 17 Agustus 1945 = Jumat Legi
+const PASARAN = ['Legi', 'Pahing', 'Pon', 'Wage', 'Kliwon'];
+function weton(d) {
+  const i = ((diff(new Date(Date.UTC(1945, 7, 17)), d) % 5) + 5) % 5;
+  return cap(fDow.format(d)) + ' ' + PASARAN[i];
+}
+const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
+
+function isoWeek(d) {
+  const t = new Date(d.getTime());
+  const dow = (t.getUTCDay() + 6) % 7;
+  t.setUTCDate(t.getUTCDate() - dow + 3);
+  const firstThu = new Date(Date.UTC(t.getUTCFullYear(), 0, 4));
+  return 1 + Math.round((diff(firstThu, t) - 3 + ((firstThu.getUTCDay() + 6) % 7)) / 7);
+}
+
+// ===== Penyimpanan =====
+const KEY = 'hitunghari.v1';
+const DEFAULT_HOLIDAYS = {
+  '2026-01-01': 'Tahun Baru Masehi',
+  '2026-01-16': 'Isra Mikraj',
+  '2026-02-17': 'Tahun Baru Imlek',
+  '2026-03-19': 'Hari Suci Nyepi',
+  '2026-03-20': 'Idulfitri',
+  '2026-03-21': 'Idulfitri',
+  '2026-04-03': 'Wafat Yesus Kristus',
+  '2026-04-05': 'Paskah',
+  '2026-05-01': 'Hari Buruh',
+  '2026-05-14': 'Kenaikan Yesus Kristus',
+  '2026-05-27': 'Iduladha',
+  '2026-05-31': 'Waisak',
+  '2026-06-01': 'Hari Lahir Pancasila',
+  '2026-06-16': 'Tahun Baru Islam',
+  '2026-08-17': 'Hari Kemerdekaan RI',
+  '2026-08-25': 'Maulid Nabi Muhammad',
+  '2026-12-25': 'Hari Natal'
+};
+function load() {
+  try {
+    const s = JSON.parse(localStorage.getItem(KEY));
+    if (s && typeof s === 'object') return s;
+  } catch (e) {}
+  return null;
+}
+const state = Object.assign({
+  events: [],
+  holidays: { ...DEFAULT_HOLIDAYS },
+  satWork: false,
+  inputs: {}
+}, load() || {});
+function save() {
+  try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) { toast('Gagal menyimpan: memori penuh'); }
+}
+
+// ===== Hari kerja =====
+function isWorkday(d) {
+  const w = d.getUTCDay();
+  if (w === 0 || (w === 6 && !state.satWork)) return false;
+  return !state.holidays[iso(d)];
+}
+// Hitung dari start, sebanyak total hari
+function countDays(start, total) {
+  let work = 0, weekend = 0;
+  const hol = [];
+  let d = start;
+  for (let i = 0; i < total; i++) {
+    const w = d.getUTCDay();
+    const off = w === 0 || (w === 6 && !state.satWork);
+    const name = state.holidays[iso(d)];
+    if (off) weekend++;
+    else if (name) hol.push([iso(d), name]);
+    else work++;
+    d = addDays(d, 1);
+  }
+  return { work, weekend, hol };
+}
+function addWorkdays(start, n) {
+  const step = n < 0 ? -1 : 1;
+  let d = start, c = 0;
+  while (c < Math.abs(n)) { d = addDays(d, step); if (isWorkday(d)) c++; }
+  return d;
+}
+
+// ===== Toast =====
+let toastTimer, toastUndo;
+function toast(msg, undo) {
+  $('toast-msg').textContent = msg;
+  toastUndo = undo || null;
+  $('toast-btn').hidden = !undo;
+  $('toast').classList.add('on');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => $('toast').classList.remove('on'), undo ? 5000 : 2200);
+}
+$('toast-btn').addEventListener('click', () => {
+  if (toastUndo) toastUndo();
+  toastUndo = null;
+  $('toast').classList.remove('on');
+});
+
+async function share(text) {
+  if (navigator.share) {
+    try { await navigator.share({ text }); return; } catch (e) { if (e.name === 'AbortError') return; }
+  }
+  try { await navigator.clipboard.writeText(text); toast('Hasil disalin'); }
+  catch (e) { toast('Tidak bisa menyalin'); }
+}
+
+// ===== Navigasi =====
+const VIEWS = ['selisih', 'tambah', 'mundur', 'umur', 'lain'];
+function show(name) {
+  if (!VIEWS.includes(name)) name = 'selisih';
+  VIEWS.forEach(v => $('v-' + v).classList.toggle('on', v === name));
+  document.querySelectorAll('nav.tabs button').forEach(b => {
+    if (b.dataset.view === name) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
+  });
+  $('fab').classList.toggle('on', name === 'mundur');
+  if (name === 'mundur') renderEvents();
+  window.scrollTo(0, 0);
+  state.inputs.view = name; save();
+}
+document.querySelectorAll('nav.tabs button').forEach(b => b.addEventListener('click', () => {
+  if (location.hash !== '#' + b.dataset.view) location.hash = b.dataset.view; else show(b.dataset.view);
+}));
+window.addEventListener('hashchange', () => show(location.hash.slice(1)));
+
+function remember(ids) {
+  ids.forEach(id => {
+    const el = $(id);
+    const v = state.inputs[id];
+    if (v !== undefined) { if (el.type === 'checkbox') el.checked = v; else el.value = v; }
+  });
+}
+function store(id) { const el = $(id); state.inputs[id] = el.type === 'checkbox' ? el.checked : el.value; save(); }
+
+// ===== Selisih =====
+function calcSelisih() {
+  const a = parse($('s-a').value), b = parse($('s-b').value);
+  const ids = ['s-ymd', 's-weeks', 's-months', 's-hours', 's-work', 's-weekend', 's-hol'];
+  $('s-hol-list').innerHTML = '';
+  if (!a || !b) {
+    $('s-days').textContent = '–'; $('s-note').textContent = 'Isi kedua tanggal dulu.';
+    ids.forEach(id => $(id).textContent = '–');
+    return;
+  }
+  const start = a <= b ? a : b, end = a <= b ? b : a;
+  const incl = $('s-incl').checked;
+  const total = diff(start, end) + (incl ? 1 : 0);
+  $('s-days').textContent = num(total);
+  $('s-note').textContent = fLong.format(start) + ' → ' + fLong.format(end) + (a > b ? ' (urutan dibalik)' : '');
+
+  const br = breakdown(start, incl ? addDays(end, 1) : end);
+  $('s-ymd').textContent = ymdText(br);
+  const w = Math.floor(total / 7), r = total % 7;
+  $('s-weeks').textContent = num(w) + ' minggu' + (r ? ' ' + r + ' hari' : '');
+  $('s-months').textContent = (br.months + br.d / 30.4375).toLocaleString('id-ID', { maximumFractionDigits: 1 }) + ' bulan';
+  $('s-hours').textContent = num(total * 24) + ' jam';
+
+  const c = countDays(start, total);
+  $('s-work').textContent = num(c.work) + ' hari';
+  $('s-weekend').textContent = num(c.weekend) + ' hari';
+  $('s-hol').textContent = num(c.hol.length) + ' hari';
+  $('s-hol-list').innerHTML = c.hol.map(([d, n]) =>
+    `<li><div class="grow"><div class="title">${esc(n)}</div><div class="meta">${fLong.format(parse(d))}</div></div></li>`).join('');
+}
+['s-a', 's-b', 's-incl'].forEach(id => $(id).addEventListener('input', () => { store(id); calcSelisih(); }));
+$('s-swap').addEventListener('click', () => {
+  const t = $('s-a').value; $('s-a').value = $('s-b').value; $('s-b').value = t;
+  store('s-a'); store('s-b'); calcSelisih();
+});
+$('s-today').addEventListener('click', () => { $('s-a').value = todayISO(); store('s-a'); calcSelisih(); });
+$('s-share').addEventListener('click', () => {
+  const a = parse($('s-a').value), b = parse($('s-b').value);
+  if (!a || !b) return toast('Isi kedua tanggal dulu');
+  share(`Dari ${fDate.format(a <= b ? a : b)} sampai ${fDate.format(a <= b ? b : a)}: ${$('s-days').textContent} hari (${$('s-ymd').textContent}), ${$('s-work').textContent} kerja.`);
+});
+
+// ===== Tambah =====
+let dir = 1;
+document.querySelectorAll('#v-tambah .seg button').forEach(b => b.addEventListener('click', () => {
+  dir = +b.dataset.dir;
+  document.querySelectorAll('#v-tambah .seg button').forEach(x => x.setAttribute('aria-pressed', x === b));
+  state.inputs.dir = dir; save(); calcTambah();
+}));
+function calcTambah() {
+  const s = parse($('a-start').value);
+  const n = Math.floor(Math.abs(+$('a-n').value || 0)) * dir;
+  const u = $('a-unit').value;
+  const ids = ['a-doy', 'a-week', 'a-weton', 'a-status'];
+  if (!s) { $('a-res').textContent = '–'; $('a-note').textContent = 'Pilih tanggal mulai.'; ids.forEach(i => $(i).textContent = '–'); return null; }
+  let r;
+  if (u === 'd') r = addDays(s, n);
+  else if (u === 'w') r = addDays(s, n * 7);
+  else if (u === 'm') r = addMonths(s, n);
+  else if (u === 'y') r = addMonths(s, n * 12);
+  else r = addWorkdays(s, n);
+  if (r.getUTCFullYear() < 1 || r.getUTCFullYear() > 9999) { $('a-res').textContent = 'Terlalu jauh'; return null; }
+  $('a-res').textContent = fLong.format(r);
+  const gap = diff(s, r);
+  const unitName = { d: 'hari', w: 'minggu', m: 'bulan', y: 'tahun', wd: 'hari kerja' }[u];
+  $('a-note').textContent = `${fShort.format(s)} ${dir > 0 ? '+' : '−'} ${num(Math.abs(n))} ${unitName}` + (u !== 'd' ? ` (${num(Math.abs(gap))} hari)` : '');
+  const doy = diff(new Date(Date.UTC(r.getUTCFullYear(), 0, 1)), r) + 1;
+  const yearLen = diff(new Date(Date.UTC(r.getUTCFullYear(), 0, 1)), new Date(Date.UTC(r.getUTCFullYear() + 1, 0, 1)));
+  $('a-doy').textContent = `${doy} dari ${yearLen}`;
+  $('a-week').textContent = 'Minggu ' + isoWeek(r);
+  $('a-weton').textContent = weton(r);
+  const hol = state.holidays[iso(r)];
+  $('a-status').textContent = hol ? 'Libur: ' + hol : isWorkday(r) ? 'Hari kerja' : 'Akhir pekan';
+  return r;
+}
+['a-start', 'a-n', 'a-unit'].forEach(id => $(id).addEventListener('input', () => { store(id); calcTambah(); }));
+$('a-chips').addEventListener('click', e => {
+  const c = e.target.closest('.chip'); if (!c) return;
+  $('a-n').value = c.dataset.n; $('a-unit').value = c.dataset.u;
+  store('a-n'); store('a-unit'); calcTambah();
+});
+$('a-save').addEventListener('click', () => {
+  const r = calcTambah(); if (!r) return toast('Pilih tanggal mulai dulu');
+  openSheet(null, { date: iso(r) });
+});
+
+// ===== Umur =====
+function calcUmur() {
+  const b = parse($('u-birth').value), at = parse($('u-at').value) || today();
+  const ids = ['u-ymd', 'u-days', 'u-weeks', 'u-months', 'u-dow', 'u-weton', 'u-next', 'u-10k'];
+  if (!b) { $('u-years').textContent = '–'; $('u-note').textContent = 'Isi tanggal lahir.'; ids.forEach(i => $(i).textContent = '–'); return; }
+  if (b > at) { $('u-years').textContent = '–'; $('u-note').textContent = 'Tanggal lahir setelah tanggal hitung.'; ids.forEach(i => $(i).textContent = '–'); return; }
+  const br = breakdown(b, at), days = diff(b, at);
+  $('u-years').textContent = br.y;
+  $('u-ymd').textContent = ymdText(br);
+  $('u-days').textContent = num(days) + ' hari';
+  $('u-weeks').textContent = num(Math.floor(days / 7)) + ' minggu';
+  $('u-months').textContent = num(br.months) + ' bulan';
+  $('u-dow').textContent = cap(fDow.format(b));
+  $('u-weton').textContent = weton(b);
+  let next = addMonths(b, (br.y + 1) * 12);
+  if (br.m === 0 && br.d === 0) next = at;
+  const left = diff(at, next);
+  $('u-next').textContent = left === 0 ? 'Hari ini 🎉' : `${num(left)} hari lagi`;
+  $('u-note').textContent = left === 0 ? `Selamat ulang tahun ke-${br.y}!` : `Ulang tahun ke-${br.y + (left === 0 ? 0 : 1)}: ${fLong.format(next)}`;
+  const k = addDays(b, 10000);
+  $('u-10k').textContent = fShort.format(k) + (k < at ? ' (lewat)' : '');
+}
+['u-birth', 'u-at'].forEach(id => $(id).addEventListener('input', () => { store(id); calcUmur(); }));
+$('u-save').addEventListener('click', () => {
+  if (!$('u-birth').value) return toast('Isi tanggal lahir dulu');
+  openSheet(null, { name: 'Ulang tahun', date: $('u-birth').value, yearly: true });
+});
+
+// ===== Hitung mundur =====
+function occurrence(ev, from) {
+  const d = parse(ev.date);
+  if (!ev.yearly) return d;
+  const y = from.getUTCFullYear();
+  let t = addMonths(d, (y - d.getUTCFullYear()) * 12);
+  if (t < from) t = addMonths(d, (y + 1 - d.getUTCFullYear()) * 12);
+  return t;
+}
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+function renderEvents() {
+  const now = today();
+  const items = state.events.map(ev => {
+    const t = occurrence(ev, now);
+    return { ev, t, left: diff(now, t) };
+  }).sort((a, b) => (a.left < 0) - (b.left < 0) || Math.abs(a.left) - Math.abs(b.left));
+  if (!items.length) {
+    $('m-list').innerHTML = `<div class="card empty">Belum ada acara.<br>Tekan <b>+</b> untuk menambah, misal gajian, liburan, atau ulang tahun.</div>`;
+    return;
+  }
+  $('m-list').innerHTML = items.map(({ ev, t, left }) => {
+    const cls = left < 0 ? 'past' : left === 0 ? 'today' : '';
+    const n = left === 0 ? 'Hari ini' : num(Math.abs(left));
+    const u = left === 0 ? '' : left > 0 ? 'hari lagi' : 'hari lalu';
+    const age = ev.yearly ? t.getUTCFullYear() - parse(ev.date).getUTCFullYear() : 0;
+    const meta = fLong.format(t) + (ev.yearly ? ` · tiap tahun${age > 0 ? ' · ke-' + age : ''}` : '');
+    return `<button type="button" class="ev ${cls}" data-id="${ev.id}">
+      <div class="count"><div class="n">${n}</div><div class="u">${u}</div></div>
+      <div class="grow" style="min-width:0"><div class="title" style="font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(ev.name)}</div><div class="meta" style="color:var(--muted);font-size:.88rem">${meta}</div></div>
+    </button>`;
+  }).join('');
+}
+$('m-list').addEventListener('click', e => {
+  const b = e.target.closest('.ev'); if (!b) return;
+  openSheet(state.events.find(x => x.id === b.dataset.id));
+});
+let editing = null;
+function openSheet(ev, preset) {
+  editing = ev || null;
+  const v = ev || Object.assign({ name: '', date: todayISO(), yearly: false }, preset || {});
+  $('e-title').textContent = ev ? 'Ubah acara' : 'Acara baru';
+  $('e-name').value = v.name; $('e-date').value = v.date; $('e-yearly').checked = !!v.yearly;
+  $('e-del').hidden = !ev;
+  $('sheet').showModal();
+  if (!ev) setTimeout(() => $('e-name').focus(), 50);
+}
+$('fab').addEventListener('click', () => openSheet(null));
+$('e-cancel').addEventListener('click', () => $('sheet').close());
+$('sheet').addEventListener('click', e => { if (e.target === $('sheet')) $('sheet').close(); });
+$('e-form').addEventListener('submit', e => {
+  const name = $('e-name').value.trim(), date = $('e-date').value;
+  if (!name || !parse(date)) { e.preventDefault(); return toast('Isi nama dan tanggal'); }
+  if (editing) Object.assign(editing, { name, date, yearly: $('e-yearly').checked });
+  else state.events.push({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), name, date, yearly: $('e-yearly').checked });
+  save();
+  const wasNew = !editing;
+  if (location.hash !== '#mundur') location.hash = 'mundur'; else renderEvents();
+  toast(wasNew ? 'Acara disimpan' : 'Acara diperbarui');
+});
+$('e-del').addEventListener('click', () => {
+  if (!editing) return;
+  const idx = state.events.indexOf(editing), removed = editing;
+  state.events.splice(idx, 1); save(); renderEvents();
+  $('sheet').close();
+  toast('Acara dihapus', () => { state.events.splice(idx, 0, removed); save(); renderEvents(); });
+});
+
+// ===== Pengaturan: hari libur =====
+function renderHolidays(want) {
+  const keys = Object.keys(state.holidays).sort();
+  $('o-hol-count').textContent = keys.length;
+  const years = [...new Set(keys.map(k => k.slice(0, 4)))];
+  const thisYear = String(today().getUTCFullYear());
+  if (!years.includes(thisYear)) years.push(thisYear);
+  years.sort();
+  const sel = $('o-hol-year'), cur = want || sel.value ||(years.includes(thisYear) ? thisYear : years[0]);
+  sel.innerHTML = years.map(y => `<option value="${y}">Tahun ${y}</option>`).join('');
+  sel.value = years.includes(cur) ? cur : years[0];
+  const shown = keys.filter(k => k.startsWith(sel.value));
+  $('o-hol-list').innerHTML = shown.length ? shown.map(k => `
+    <li><div class="grow"><div class="title">${esc(state.holidays[k])}</div><div class="meta">${fLong.format(parse(k))}</div></div>
+    <button class="btn ghost small danger" type="button" data-del="${k}" aria-label="Hapus ${esc(state.holidays[k])}">Hapus</button></li>`).join('')
+    : `<li class="empty" style="display:block">Belum ada hari libur di tahun ini.</li>`;
+}
+$('o-hol-year').addEventListener('change', () => renderHolidays());
+$('o-hol-add').addEventListener('click', () => {
+  const d = $('o-hol-date').value, n = $('o-hol-name').value.trim();
+  if (!parse(d)) return toast('Pilih tanggal libur');
+  state.holidays[d] = n || 'Libur';
+  save(); $('o-hol-name').value = '';
+  renderHolidays(d.slice(0, 4)); recalc(); toast('Hari libur ditambahkan');
+});
+$('o-hol-list').addEventListener('click', e => {
+  const b = e.target.closest('[data-del]'); if (!b) return;
+  const k = b.dataset.del, name = state.holidays[k];
+  delete state.holidays[k]; save(); renderHolidays(); recalc();
+  toast('Dihapus: ' + name, () => { state.holidays[k] = name; save(); renderHolidays(); recalc(); });
+});
+$('o-hol-reset').addEventListener('click', () => {
+  const before = { ...state.holidays };
+  state.holidays = { ...before, ...DEFAULT_HOLIDAYS };
+  save(); renderHolidays(); recalc();
+  toast('Daftar awal dikembalikan', () => { state.holidays = before; save(); renderHolidays(); recalc(); });
+});
+$('o-sat').addEventListener('input', () => { state.satWork = $('o-sat').checked; save(); recalc(); });
+
+// ===== Cadangan =====
+$('o-export').addEventListener('click', () => {
+  const data = JSON.stringify({ app: 'hitung-hari', version: 1, savedAt: new Date().toISOString(), events: state.events, holidays: state.holidays, satWork: state.satWork }, null, 2);
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([data], { type: 'application/json' }));
+  a.download = 'hitung-hari-cadangan-' + todayISO() + '.json';
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  toast('Cadangan disimpan');
+});
+$('o-import').addEventListener('click', () => $('o-file').click());
+$('o-file').addEventListener('change', async () => {
+  const f = $('o-file').files[0]; $('o-file').value = '';
+  if (!f) return;
+  try {
+    const d = JSON.parse(await f.text());
+    if (d.app !== 'hitung-hari' || !Array.isArray(d.events)) throw new Error();
+    const events = d.events.filter(e => e && typeof e.name === 'string' && parse(e.date))
+      .map(e => ({ id: String(e.id || Math.random().toString(36).slice(2)), name: e.name.slice(0, 60), date: e.date, yearly: !!e.yearly }));
+    const holidays = {};
+    Object.entries(d.holidays || {}).forEach(([k, v]) => { if (parse(k)) holidays[k] = String(v).slice(0, 60); });
+    const before = { events: state.events, holidays: state.holidays, satWork: state.satWork };
+    state.events = events; state.holidays = holidays; state.satWork = !!d.satWork;
+    save(); $('o-sat').checked = state.satWork; renderHolidays(); recalc();
+    toast(`Dipulihkan: ${events.length} acara`, () => {
+      Object.assign(state, before); save(); $('o-sat').checked = state.satWork; renderHolidays(); recalc();
+    });
+  } catch (e) { toast('File cadangan tidak dikenali'); }
+});
+
+function recalc() { calcSelisih(); calcTambah(); calcUmur(); renderEvents(); }
+
+// ===== Mulai =====
+$('s-a').value = '2026-02-02'; $('s-b').value = '2026-12-05';
+$('a-start').value = todayISO(); $('u-at').value = todayISO();
+remember(['s-a', 's-b', 's-incl', 'a-start', 'a-n', 'a-unit', 'u-birth']);
+if (state.inputs.dir === -1) document.querySelector('#v-tambah .seg [data-dir="-1"]').click();
+$('o-sat').checked = state.satWork;
+renderHolidays(); recalc();
+show(location.hash.slice(1) || state.inputs.view || 'selisih');
+
+// Pindah hari saat app dibuka lagi keesokan harinya
+let lastDay = todayISO();
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible' && todayISO() !== lastDay) {
+    lastDay = todayISO(); recalc();
+  }
+});
+
+if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+  navigator.serviceWorker.register('sw.js');
+}
+</script>
+</body>
+</html>
