@@ -211,6 +211,14 @@
   nav.tabs svg { width: 24px; height: 24px; transition: transform 0.2s var(--ease); }
   nav.tabs button[aria-current="page"] { color: var(--accent); font-weight: 600; }
   nav.tabs button[aria-current="page"] svg { transform: translateY(-1px) scale(1.06); }
+  nav.tabs button { position: relative; }
+  .dot { position: absolute; top: 10px; left: calc(50% + 8px); width: 9px; height: 9px; border-radius: 50%; background: var(--warn); border: 2px solid var(--card); }
+  .dot[hidden] { display: none; }
+  .about { display: flex; align-items: center; gap: 14px; }
+  .about img { width: 56px; height: 56px; border-radius: 14px; flex: none; }
+  .about .name { font-weight: 700; font-size: 1.1rem; }
+  .btn:disabled { opacity: 0.6; cursor: default; }
+  a.btn { display: inline-flex; align-items: center; text-decoration: none; color: var(--ink); }
 
   dialog {
     border: 0; padding: 0; margin: auto auto 0; width: 100%; max-width: 560px; max-height: 90dvh;
@@ -430,7 +438,22 @@
         <input type="file" id="o-file" accept="application/json,.json" hidden>
       </div>
     </div>
-    <p class="hint" style="text-align:center;margin-top:20px">Hitung Hari v2.0 · bisa dipakai tanpa internet</p>
+    <h2>Info</h2>
+    <div class="card">
+      <div class="about">
+        <img src="icon-192.png" alt="">
+        <div>
+          <div class="name">Hitung Hari</div>
+          <div class="meta" style="color:var(--muted);font-size:.9rem">Versi <span id="i-ver"></span> · gratis, bisa dipakai tanpa internet</div>
+        </div>
+      </div>
+      <p class="hint" id="i-status" aria-live="polite">Tekan tombol di bawah untuk cek versi terbaru.</p>
+      <div class="row mt">
+        <button class="btn primary" type="button" id="i-check">Cek update</button>
+        <button class="btn" type="button" id="i-share">Bagikan aplikasi</button>
+        <a class="btn" id="i-repo" href="https://github.com/thurzen/hitung-hari" target="_blank" rel="noopener">Kode di GitHub</a>
+      </div>
+    </div>
   </section>
 </main>
 
@@ -457,6 +480,7 @@
     <button type="button" data-view="lain">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>
       Atur
+      <span class="dot" id="upd-dot" hidden></span>
     </button>
   </div>
 </nav>
@@ -491,6 +515,9 @@
 
 <script>
 'use strict';
+// Saat rilis versi baru: naikkan angka ini, version.json, dan CACHE di sw.js.
+const APP_VERSION = '2.1.0';
+const APP_URL = 'https://thurzen.github.io/hitung-hari/';
 const DAY = 86400000;
 const $ = id => document.getElementById(id);
 const pad = n => String(n).padStart(2, '0');
@@ -932,8 +959,78 @@ document.addEventListener('visibilitychange', () => {
 });
 
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
-  navigator.serviceWorker.register('sw.js');
+  navigator.serviceWorker.register('sw.js').catch(() => {});
 }
+
+// ===== Info & cek update =====
+$('i-ver').textContent = APP_VERSION;
+function isNewer(a, b) {
+  const x = String(a).split('.').map(Number), y = String(b).split('.').map(Number);
+  for (let i = 0; i < 3; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0);
+  return false;
+}
+// Hasil: objek versi terbaru, atau null kalau gagal (offline)
+async function fetchLatest() {
+  if (!location.protocol.startsWith('http')) return null;
+  try {
+    const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' });
+    if (!r.ok) return null;
+    const v = await r.json();
+    return v && v.version ? v : null;
+  } catch (e) { return null; }
+}
+function showUpdateAvailable(v) {
+  $('upd-dot').hidden = false;
+  $('i-status').textContent = `Versi ${v.version} tersedia${v.notes ? ': ' + v.notes : ''}. Tekan Cek update untuk memperbarui.`;
+}
+// Ambil file terbaru, ganti simpanan offline, lalu muat ulang. Data acara & pengaturan tidak terhapus.
+async function applyUpdate(v) {
+  $('i-check').textContent = 'Memperbarui…';
+  $('i-status').textContent = `Memasang versi ${v.version}…`;
+  try {
+    await Promise.all(['./', './index.html', './sw.js', './manifest.webmanifest'].map(u => fetch(u, { cache: 'reload' }).catch(() => {})));
+    const reg = navigator.serviceWorker && await navigator.serviceWorker.getRegistration();
+    if (reg) {
+      await reg.update().catch(() => {});
+      const sw = reg.installing || reg.waiting;
+      if (sw) await new Promise(res => {
+        const t = setTimeout(res, 5000);
+        sw.addEventListener('statechange', () => { if (sw.state === 'activated') { clearTimeout(t); res(); } });
+      });
+    }
+    if (window.caches) await Promise.all((await caches.keys()).map(k => caches.delete(k)));
+  } catch (e) {}
+  sessionStorage.setItem('hh-update-to', v.version);
+  location.reload();
+}
+$('i-check').addEventListener('click', async () => {
+  const btn = $('i-check');
+  btn.disabled = true; btn.textContent = 'Mengecek…';
+  const v = await fetchLatest();
+  if (!v) {
+    btn.disabled = false; btn.textContent = 'Cek update';
+    $('i-status').textContent = 'Tidak bisa cek update. Pastikan HP terhubung ke internet.';
+    return toast('Tidak ada koneksi');
+  }
+  if (isNewer(v.version, APP_VERSION)) return applyUpdate(v);
+  btn.disabled = false; btn.textContent = 'Cek update';
+  $('upd-dot').hidden = true;
+  $('i-status').textContent = `Sudah versi terbaru (${APP_VERSION}).`;
+  toast('Sudah versi terbaru');
+});
+$('i-share').addEventListener('click', () => share('Hitung Hari: hitung selisih tanggal, hitung mundur, dan umur. Gratis: ' + APP_URL));
+
+// Setelah update: beri tahu hasilnya
+(() => {
+  const want = sessionStorage.getItem('hh-update-to');
+  if (!want) return;
+  sessionStorage.removeItem('hh-update-to');
+  if (isNewer(want, APP_VERSION)) toast('Update belum masuk, coba lagi sebentar lagi');
+  else { toast('Berhasil diperbarui ke versi ' + APP_VERSION); $('i-status').textContent = `Sudah versi terbaru (${APP_VERSION}).`; }
+})();
+
+// Cek diam-diam setiap aplikasi dibuka; kalau ada versi baru, muncul titik di menu Atur
+fetchLatest().then(v => { if (v && isNewer(v.version, APP_VERSION)) showUpdateAvailable(v); });
 </script>
 </body>
 </html>
