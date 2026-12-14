@@ -133,6 +133,7 @@
     min-height: 40px; border: 0; border-radius: 9px; background: transparent; color: var(--muted);
     transition: background 0.2s var(--ease), color 0.2s;
   }
+  .seg[hidden] { display: none; }
   .seg button[aria-pressed="true"] { background: var(--card); color: var(--ink); font-weight: 600; box-shadow: 0 1px 3px rgba(0,0,0,0.12); }
 
   .chips { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; padding: 2px 0; }
@@ -266,6 +267,15 @@
         <label class="f" for="s-b">Sampai tanggal</label>
         <input type="date" id="s-b">
       </div>
+      <label class="f mt" style="margin-top:14px">Yang dihitung</label>
+      <div class="seg" id="s-mode" role="group" aria-label="Yang dihitung">
+        <button type="button" data-mode="all" aria-pressed="true">Semua hari</button>
+        <button type="button" data-mode="work" aria-pressed="false">Hari kerja</button>
+      </div>
+      <div class="seg mt sat-seg" id="s-week" role="group" aria-label="Hari kerja per minggu" hidden>
+        <button type="button" data-sat="0" aria-pressed="true">5 hari (Sen–Jum)</button>
+        <button type="button" data-sat="1" aria-pressed="false">6 hari (Sen–Sab)</button>
+      </div>
       <label class="switch mt">
         <span>Hitung juga hari terakhir</span>
         <input type="checkbox" id="s-incl"><span class="track"></span>
@@ -274,7 +284,7 @@
 
     <div class="result" aria-live="polite">
       <div class="big" id="s-days">–</div>
-      <div class="unit">hari</div>
+      <div class="unit" id="s-unit">hari</div>
       <div class="note" id="s-note"></div>
     </div>
 
@@ -305,7 +315,7 @@
         <label class="f" for="a-start">Mulai dari</label>
         <input type="date" id="a-start">
       </div>
-      <div class="seg mt" role="group" aria-label="Arah">
+      <div class="seg mt" id="a-dir" role="group" aria-label="Arah">
         <button type="button" data-dir="1" aria-pressed="true">+ Tambah</button>
         <button type="button" data-dir="-1" aria-pressed="false">− Kurangi</button>
       </div>
@@ -324,6 +334,10 @@
             <option value="wd">Hari kerja</option>
           </select>
         </div>
+      </div>
+      <div class="seg mt sat-seg" id="a-workweek" role="group" aria-label="Hari kerja per minggu" hidden>
+        <button type="button" data-sat="0" aria-pressed="true">5 hari (Sen–Jum)</button>
+        <button type="button" data-sat="1" aria-pressed="false">6 hari (Sen–Sab)</button>
       </div>
       <div class="chips mt" id="a-chips">
         <button class="chip" type="button" data-n="7" data-u="d">7 hari</button>
@@ -516,7 +530,7 @@
 <script>
 'use strict';
 // Saat rilis versi baru: naikkan angka ini, version.json, dan CACHE di sw.js.
-const APP_VERSION = '2.1.0';
+const APP_VERSION = '2.2.0';
 const APP_URL = 'https://thurzen.github.io/hitung-hari/';
 const DAY = 86400000;
 const $ = id => document.getElementById(id);
@@ -702,8 +716,12 @@ function calcSelisih() {
   const start = a <= b ? a : b, end = a <= b ? b : a;
   const incl = $('s-incl').checked;
   const total = diff(start, end) + (incl ? 1 : 0);
-  $('s-days').textContent = num(total);
-  $('s-note').textContent = fLong.format(start) + ' → ' + fLong.format(end) + (a > b ? ' (urutan dibalik)' : '');
+  const workMode = state.inputs.sMode === 'work';
+  const c = countDays(start, total);
+  $('s-days').textContent = num(workMode ? c.work : total);
+  $('s-unit').textContent = workMode ? `hari kerja (${state.satWork ? 'Sen–Sab' : 'Sen–Jum'})` : 'hari';
+  $('s-note').textContent = fLong.format(start) + ' → ' + fLong.format(end) + (a > b ? ' (urutan dibalik)' : '')
+    + (workMode ? `. Dari ${num(total)} hari, tanpa akhir pekan & libur nasional.` : '');
 
   const br = breakdown(start, incl ? addDays(end, 1) : end);
   $('s-ymd').textContent = ymdText(br);
@@ -712,7 +730,6 @@ function calcSelisih() {
   $('s-months').textContent = (br.months + br.d / 30.4375).toLocaleString('id-ID', { maximumFractionDigits: 1 }) + ' bulan';
   $('s-hours').textContent = num(total * 24) + ' jam';
 
-  const c = countDays(start, total);
   $('s-work').textContent = num(c.work) + ' hari';
   $('s-weekend').textContent = num(c.weekend) + ' hari';
   $('s-hol').textContent = num(c.hol.length) + ' hari';
@@ -728,14 +745,30 @@ $('s-today').addEventListener('click', () => { $('s-a').value = todayISO(); stor
 $('s-share').addEventListener('click', () => {
   const a = parse($('s-a').value), b = parse($('s-b').value);
   if (!a || !b) return toast('Isi kedua tanggal dulu');
-  share(`Dari ${fDate.format(a <= b ? a : b)} sampai ${fDate.format(a <= b ? b : a)}: ${$('s-days').textContent} hari (${$('s-ymd').textContent}), ${$('s-work').textContent} kerja.`);
+  share(`Dari ${fDate.format(a <= b ? a : b)} sampai ${fDate.format(a <= b ? b : a)}: ${$('s-days').textContent} ${$('s-unit').textContent} (${$('s-ymd').textContent}).`);
 });
+
+// Pilihan "Semua hari / Hari kerja" dan "5 / 6 hari kerja"
+function syncModes() {
+  const work = state.inputs.sMode === 'work';
+  document.querySelectorAll('#s-mode button').forEach(b => b.setAttribute('aria-pressed', (b.dataset.mode === 'work') === work));
+  $('s-week').hidden = !work;
+  $('a-workweek').hidden = $('a-unit').value !== 'wd';
+  document.querySelectorAll('.sat-seg button').forEach(b => b.setAttribute('aria-pressed', (b.dataset.sat === '1') === state.satWork));
+  $('o-sat').checked = state.satWork;
+}
+document.querySelectorAll('#s-mode button').forEach(b => b.addEventListener('click', () => {
+  state.inputs.sMode = b.dataset.mode; save(); syncModes(); calcSelisih();
+}));
+document.querySelectorAll('.sat-seg button').forEach(b => b.addEventListener('click', () => {
+  state.satWork = b.dataset.sat === '1'; save(); syncModes(); recalc();
+}));
 
 // ===== Tambah =====
 let dir = 1;
-document.querySelectorAll('#v-tambah .seg button').forEach(b => b.addEventListener('click', () => {
+document.querySelectorAll('#a-dir button').forEach(b => b.addEventListener('click', () => {
   dir = +b.dataset.dir;
-  document.querySelectorAll('#v-tambah .seg button').forEach(x => x.setAttribute('aria-pressed', x === b));
+  document.querySelectorAll('#a-dir button').forEach(x => x.setAttribute('aria-pressed', x === b));
   state.inputs.dir = dir; save(); calcTambah();
 }));
 function calcTambah() {
@@ -764,11 +797,11 @@ function calcTambah() {
   $('a-status').textContent = hol ? 'Libur: ' + hol : isWorkday(r) ? 'Hari kerja' : 'Akhir pekan';
   return r;
 }
-['a-start', 'a-n', 'a-unit'].forEach(id => $(id).addEventListener('input', () => { store(id); calcTambah(); }));
+['a-start', 'a-n', 'a-unit'].forEach(id => $(id).addEventListener('input', () => { store(id); syncModes(); calcTambah(); }));
 $('a-chips').addEventListener('click', e => {
   const c = e.target.closest('.chip'); if (!c) return;
   $('a-n').value = c.dataset.n; $('a-unit').value = c.dataset.u;
-  store('a-n'); store('a-unit'); calcTambah();
+  store('a-n'); store('a-unit'); syncModes(); calcTambah();
 });
 $('a-save').addEventListener('click', () => {
   const r = calcTambah(); if (!r) return toast('Pilih tanggal mulai dulu');
@@ -907,7 +940,7 @@ $('o-hol-reset').addEventListener('click', () => {
   save(); renderHolidays(); recalc();
   toast('Daftar awal dikembalikan', () => { state.holidays = before; save(); renderHolidays(); recalc(); });
 });
-$('o-sat').addEventListener('input', () => { state.satWork = $('o-sat').checked; save(); recalc(); });
+$('o-sat').addEventListener('input', () => { state.satWork = $('o-sat').checked; save(); syncModes(); recalc(); });
 
 // ===== Cadangan =====
 $('o-export').addEventListener('click', () => {
@@ -945,8 +978,8 @@ function recalc() { calcSelisih(); calcTambah(); calcUmur(); renderEvents(); }
 $('s-a').value = '2026-02-02'; $('s-b').value = '2026-12-05';
 $('a-start').value = todayISO(); $('u-at').value = todayISO();
 remember(['s-a', 's-b', 's-incl', 'a-start', 'a-n', 'a-unit', 'u-birth']);
-if (state.inputs.dir === -1) document.querySelector('#v-tambah .seg [data-dir="-1"]').click();
-$('o-sat').checked = state.satWork;
+if (state.inputs.dir === -1) document.querySelector('#a-dir [data-dir="-1"]').click();
+syncModes();
 renderHolidays(); recalc();
 show(location.hash.slice(1) || state.inputs.view || 'selisih');
 

@@ -1,6 +1,6 @@
 // Simpan file aplikasi supaya bisa dibuka tanpa internet.
 // Naikkan nama CACHE setiap rilis versi baru.
-const CACHE = 'hitung-hari-2.1.0';
+const CACHE = 'hitung-hari-2.2.0';
 const FILES = ['./', './index.html', './manifest.webmanifest', './icon.svg', './icon-192.png', './icon-512.png', './icon-maskable-512.png'];
 
 self.addEventListener('install', e => {
