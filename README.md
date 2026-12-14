@@ -8,8 +8,9 @@ Aplikasi HP gratis untuk menghitung hari. Bisa dipasang di layar utama dan dipak
 
 - **Selisih**: jarak antara dua tanggal dalam hari, minggu, bulan, dan jam, termasuk hari kerja, akhir pekan, dan hari libur.
 - **Tambah**: tanggal berapa setelah atau sebelum sekian hari, minggu, bulan, tahun, atau hari kerja.
+- **Kalender**: ubah tanggal Masehi ⇄ Hijriah, lihat harinya, berapa hari yang lalu atau lagi, weton, shio dan unsurnya, serta zodiak (info saja, tanpa ramalan).
 - **Hitung mundur**: daftar acara penting dan sisa harinya, bisa diulang tiap tahun.
-- **Umur**: usia tepat, total hari hidup, weton, dan ulang tahun berikutnya.
+- **Umur**: usia tepat, total hari hidup, tanggal lahir Hijriah, weton, shio, zodiak, dan ulang tahun berikutnya.
 - **Atur**: daftar hari libur yang bisa diubah, Sabtu kerja, cadangan data, dan tombol **Cek update**.
 
 Data tersimpan di HP masing-masing saja; tidak ada yang dikirim ke server.
@@ -33,6 +34,8 @@ Naikkan nomor versi di tiga tempat, lalu push ke `main`:
 3. `CACHE` di `sw.js`
 
 ## Catatan
+
+Tanggal Hijriah memakai kalender Umm al-Qura, jadi bisa beda 1 hari dengan ketetapan Kemenag. Shio mengikuti tahun Imlek (berganti saat Imlek, bukan 1 Januari).
 
 Daftar hari libur bawaan tahun 2026 adalah perkiraan. Cocokkan dengan SKB resmi dan ubah di menu Atur bila perlu.
 

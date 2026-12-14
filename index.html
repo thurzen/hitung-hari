@@ -204,7 +204,10 @@
     border-top: 1px solid var(--line);
     padding-bottom: env(safe-area-inset-bottom);
   }
-  nav.tabs .in { max-width: 560px; margin: 0 auto; display: grid; grid-template-columns: repeat(5, 1fr); }
+  nav.tabs .in { max-width: 560px; margin: 0 auto; display: grid; grid-template-columns: repeat(6, 1fr); }
+  nav.tabs button { font-size: 0.68rem; }
+  .hgrid { display: grid; grid-template-columns: 0.8fr 1.7fr 1fr; gap: 8px; }
+  .seg + [hidden] { display: none; }
   nav.tabs button {
     border: 0; background: transparent; min-height: 64px; display: flex; flex-direction: column; align-items: center;
     justify-content: center; gap: 3px; color: var(--muted); font-size: 0.72rem;
@@ -359,12 +362,59 @@
       <dl>
         <dt>Hari ke- dalam tahun</dt><dd id="a-doy">–</dd>
         <dt>Minggu ke- (ISO)</dt><dd id="a-week">–</dd>
+        <dt>Hijriah</dt><dd id="a-hijri">–</dd>
         <dt>Weton</dt><dd id="a-weton">–</dd>
         <dt>Status</dt><dd id="a-status">–</dd>
       </dl>
     </div>
     <div class="row end mt">
       <button class="btn" type="button" id="a-save">Simpan ke hitung mundur</button>
+    </div>
+  </section>
+
+  <!-- ===== KALENDER ===== -->
+  <section class="view" id="v-kalender" aria-labelledby="t-kalender">
+    <h1 id="t-kalender">Kalender</h1>
+    <p class="sub" id="k-today">Masehi ⇄ Hijriah, shio, dan zodiak.</p>
+
+    <div class="card">
+      <div class="seg" id="k-mode" role="group" aria-label="Masukkan tanggal">
+        <button type="button" data-k="m" aria-pressed="true">Dari Masehi</button>
+        <button type="button" data-k="h" aria-pressed="false">Dari Hijriah</button>
+      </div>
+      <div class="field mt" id="k-m-box">
+        <label class="f" for="k-m">Tanggal Masehi</label>
+        <input type="date" id="k-m">
+      </div>
+      <div class="mt" id="k-h-box" hidden>
+        <label class="f" for="k-hd">Tanggal Hijriah</label>
+        <div class="hgrid">
+          <select id="k-hd" aria-label="Tanggal Hijriah"></select>
+          <select id="k-hm" aria-label="Bulan Hijriah"></select>
+          <input type="number" id="k-hy" inputmode="numeric" min="1" max="6000" aria-label="Tahun Hijriah">
+        </div>
+      </div>
+      <div class="row mt"><button class="btn small" type="button" id="k-now">Hari ini</button></div>
+    </div>
+
+    <div class="result" aria-live="polite">
+      <div class="big date" id="k-day">–</div>
+      <div class="unit" id="k-main"></div>
+      <div class="note" id="k-other"></div>
+    </div>
+
+    <div class="card">
+      <dl>
+        <dt>Dari hari ini</dt><dd id="k-gap">–</dd>
+        <dt>Selisih lengkap</dt><dd id="k-ymd">–</dd>
+        <dt>Weton</dt><dd id="k-weton">–</dd>
+        <dt>Shio</dt><dd id="k-shio">–</dd>
+        <dt>Zodiak</dt><dd id="k-zod">–</dd>
+      </dl>
+    </div>
+    <p class="hint">Hijriah memakai kalender Umm al-Qura, jadi bisa beda 1 hari dengan ketetapan Kemenag. Shio berganti saat Imlek, bukan 1 Januari. Zodiak hanya sebagai info tanggal, tanpa ramalan.</p>
+    <div class="row end mt">
+      <button class="btn" type="button" id="k-save">Simpan ke hitung mundur</button>
     </div>
   </section>
 
@@ -404,7 +454,10 @@
         <dt>Total minggu</dt><dd id="u-weeks">–</dd>
         <dt>Total bulan</dt><dd id="u-months">–</dd>
         <dt>Lahir hari</dt><dd id="u-dow">–</dd>
+        <dt>Lahir (Hijriah)</dt><dd id="u-hijri">–</dd>
         <dt>Weton</dt><dd id="u-weton">–</dd>
+        <dt>Shio</dt><dd id="u-shio">–</dd>
+        <dt>Zodiak</dt><dd id="u-zod">–</dd>
         <dt>Ulang tahun berikutnya</dt><dd id="u-next">–</dd>
         <dt>Hari ke-10.000</dt><dd id="u-10k">–</dd>
       </dl>
@@ -483,6 +536,10 @@
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg>
       Tambah
     </button>
+    <button type="button" data-view="kalender">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 1 1 9.5 4a7 7 0 0 0 10.5 10.5z"/><path d="M17 3.5l.6 1.4 1.4.6-1.4.6-.6 1.4-.6-1.4-1.4-.6 1.4-.6z"/></svg>
+      Kalender
+    </button>
     <button type="button" data-view="mundur">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 3h10M7 21h10M8 3c0 5 8 5 8 9s-8 4-8 9M16 3c0 5-8 5-8 9s8 4 8 9"/></svg>
       Mundur
@@ -530,7 +587,7 @@
 <script>
 'use strict';
 // Saat rilis versi baru: naikkan angka ini, version.json, dan CACHE di sw.js.
-const APP_VERSION = '2.2.0';
+const APP_VERSION = '2.3.0';
 const APP_URL = 'https://thurzen.github.io/hitung-hari/';
 const DAY = 86400000;
 const $ = id => document.getElementById(id);
@@ -677,7 +734,7 @@ async function share(text) {
 }
 
 // ===== Navigasi =====
-const VIEWS = ['selisih', 'tambah', 'mundur', 'umur', 'lain'];
+const VIEWS = ['selisih', 'tambah', 'kalender', 'mundur', 'umur', 'lain'];
 function show(name) {
   if (!VIEWS.includes(name)) name = 'selisih';
   VIEWS.forEach(v => $('v-' + v).classList.toggle('on', v === name));
@@ -775,7 +832,7 @@ function calcTambah() {
   const s = parse($('a-start').value);
   const n = Math.floor(Math.abs(+$('a-n').value || 0)) * dir;
   const u = $('a-unit').value;
-  const ids = ['a-doy', 'a-week', 'a-weton', 'a-status'];
+  const ids = ['a-doy', 'a-week', 'a-hijri', 'a-weton', 'a-status'];
   if (!s) { $('a-res').textContent = '–'; $('a-note').textContent = 'Pilih tanggal mulai.'; ids.forEach(i => $(i).textContent = '–'); return null; }
   let r;
   if (u === 'd') r = addDays(s, n);
@@ -793,6 +850,7 @@ function calcTambah() {
   $('a-doy').textContent = `${doy} dari ${yearLen}`;
   $('a-week').textContent = 'Minggu ' + isoWeek(r);
   $('a-weton').textContent = weton(r);
+  $('a-hijri').textContent = hijriText(toHijri(r));
   const hol = state.holidays[iso(r)];
   $('a-status').textContent = hol ? 'Libur: ' + hol : isWorkday(r) ? 'Hari kerja' : 'Akhir pekan';
   return r;
@@ -811,7 +869,7 @@ $('a-save').addEventListener('click', () => {
 // ===== Umur =====
 function calcUmur() {
   const b = parse($('u-birth').value), at = parse($('u-at').value) || today();
-  const ids = ['u-ymd', 'u-days', 'u-weeks', 'u-months', 'u-dow', 'u-weton', 'u-next', 'u-10k'];
+  const ids = ['u-ymd', 'u-days', 'u-weeks', 'u-months', 'u-dow', 'u-hijri', 'u-weton', 'u-shio', 'u-zod', 'u-next', 'u-10k'];
   if (!b) { $('u-years').textContent = '–'; $('u-note').textContent = 'Isi tanggal lahir.'; ids.forEach(i => $(i).textContent = '–'); return; }
   if (b > at) { $('u-years').textContent = '–'; $('u-note').textContent = 'Tanggal lahir setelah tanggal hitung.'; ids.forEach(i => $(i).textContent = '–'); return; }
   const br = breakdown(b, at), days = diff(b, at);
@@ -822,6 +880,9 @@ function calcUmur() {
   $('u-months').textContent = num(br.months) + ' bulan';
   $('u-dow').textContent = cap(fDow.format(b));
   $('u-weton').textContent = weton(b);
+  $('u-hijri').textContent = hijriText(toHijri(b));
+  $('u-shio').textContent = shio(b);
+  $('u-zod').textContent = zodiak(b);
   let next = addMonths(b, (br.y + 1) * 12);
   if (br.m === 0 && br.d === 0) next = at;
   const left = diff(at, next);
@@ -972,7 +1033,112 @@ $('o-file').addEventListener('change', async () => {
   } catch (e) { toast('File cadangan tidak dikenali'); }
 });
 
-function recalc() { calcSelisih(); calcTambah(); calcUmur(); renderEvents(); }
+function recalc() { calcSelisih(); calcTambah(); calcKalender(); calcUmur(); renderEvents(); }
+
+// ===== Kalender: Hijriah, shio, zodiak =====
+const HMONTHS = ['Muharram', 'Safar', 'Rabiul Awal', 'Rabiul Akhir', 'Jumadil Awal', 'Jumadil Akhir', 'Rajab', "Sya'ban", 'Ramadhan', 'Syawal', "Dzulqa'dah", 'Dzulhijjah'];
+let hijriFmt = null, chineseFmt = null;
+try { hijriFmt = new Intl.DateTimeFormat('en-u-ca-islamic-umalqura', { timeZone: 'UTC', year: 'numeric', month: 'numeric', day: 'numeric' }); } catch (e) {}
+try { chineseFmt = new Intl.DateTimeFormat('en-u-ca-chinese', { timeZone: 'UTC', year: 'numeric' }); } catch (e) {}
+function toHijri(d) {
+  if (!hijriFmt) return null;
+  const p = {};
+  hijriFmt.formatToParts(d).forEach(x => { p[x.type] = x.value; });
+  const y = parseInt(p.year, 10), m = parseInt(p.month, 10), day = parseInt(p.day, 10);
+  return y && m && day ? { y, m, d: day } : null;
+}
+const hijriText = h => h ? `${h.d} ${HMONTHS[h.m - 1]} ${h.y} H` : '–';
+// Cari tanggal Masehi untuk tanggal Hijriah: tebak dulu, lalu cocokkan di sekitarnya
+function fromHijri(y, m, d) {
+  if (!hijriFmt || !(y >= 1)) return null;
+  const guess = addDays(new Date(Date.UTC(622, 6, 19)), Math.round((y - 1) * 354.36667 + (m - 1) * 29.5306 + (d - 1)));
+  for (let k = 0; k <= 45; k++) {
+    for (const off of k ? [k, -k] : [0]) {
+      const t = addDays(guess, off), h = toHijri(t);
+      if (h && h.y === y && h.m === m && h.d === d) return t;
+    }
+  }
+  return null;
+}
+const SHIO = ['Tikus', 'Kerbau', 'Macan', 'Kelinci', 'Naga', 'Ular', 'Kuda', 'Kambing', 'Monyet', 'Ayam', 'Anjing', 'Babi'];
+const UNSUR = ['Kayu', 'Kayu', 'Api', 'Api', 'Tanah', 'Tanah', 'Logam', 'Logam', 'Air', 'Air'];
+function shio(d) {
+  if (!chineseFmt) return '–';
+  const p = chineseFmt.formatToParts(d).find(x => x.type === 'relatedYear');
+  const y = p ? parseInt(p.value, 10) : NaN;
+  if (!y) return '–';
+  return `${SHIO[((y - 4) % 12 + 12) % 12]} ${UNSUR[((y - 4) % 10 + 10) % 10]}`;
+}
+// [nama, bulan terakhir, tanggal terakhir, rentang]
+const ZODIAK = [
+  ['Capricorn', '22 Des – 19 Jan', 19], ['Aquarius', '20 Jan – 18 Feb', 18], ['Pisces', '19 Feb – 20 Mar', 20],
+  ['Aries', '21 Mar – 19 Apr', 19], ['Taurus', '20 Apr – 20 Mei', 20], ['Gemini', '21 Mei – 20 Jun', 20],
+  ['Cancer', '21 Jun – 22 Jul', 22], ['Leo', '23 Jul – 22 Agu', 22], ['Virgo', '23 Agu – 22 Sep', 22],
+  ['Libra', '23 Sep – 22 Okt', 22], ['Scorpio', '23 Okt – 21 Nov', 21], ['Sagitarius', '22 Nov – 21 Des', 21]
+];
+function zodiak(d) {
+  const m = d.getUTCMonth(), day = d.getUTCDate();
+  const z = day <= ZODIAK[m][2] ? ZODIAK[m] : ZODIAK[(m + 1) % 12];
+  return `${z[0]} (${z[1]})`;
+}
+
+let kMode = state.inputs.kMode === 'h' ? 'h' : 'm';
+$('k-hd').innerHTML = Array.from({ length: 30 }, (_, i) => `<option value="${i + 1}">${i + 1}</option>`).join('');
+$('k-hm').innerHTML = HMONTHS.map((n, i) => `<option value="${i + 1}">${n}</option>`).join('');
+function setHijriInputs(d) {
+  const h = d && toHijri(d); if (!h) return;
+  $('k-hd').value = h.d; $('k-hm').value = h.m; $('k-hy').value = h.y;
+  ['k-hd', 'k-hm', 'k-hy'].forEach(store);
+}
+function kDate() {
+  if (kMode === 'm') return parse($('k-m').value);
+  const y = parseInt($('k-hy').value, 10);
+  if (!y || y < 1 || y > 6000) return 'luar';
+  return fromHijri(y, +$('k-hm').value, +$('k-hd').value) || 'tidak-ada';
+}
+function syncKMode() {
+  document.querySelectorAll('#k-mode button').forEach(b => b.setAttribute('aria-pressed', b.dataset.k === kMode));
+  $('k-m-box').hidden = kMode !== 'm';
+  $('k-h-box').hidden = kMode !== 'h';
+}
+function calcKalender() {
+  const t = today();
+  $('k-today').textContent = 'Hari ini ' + fDate.format(t) + (toHijri(t) ? ' · ' + hijriText(toHijri(t)) : '');
+  const d = kDate();
+  const ids = ['k-gap', 'k-ymd', 'k-weton', 'k-shio', 'k-zod'];
+  if (!d || typeof d === 'string') {
+    $('k-day').textContent = '–'; $('k-main').textContent = '';
+    $('k-other').textContent = d === 'tidak-ada' ? 'Tanggal itu tidak ada. Bulan Hijriah ini hanya 29 hari.' : d === 'luar' ? 'Isi tahun Hijriah antara 1 dan 6000.' : 'Isi tanggalnya dulu.';
+    ids.forEach(i => $(i).textContent = '–');
+    return null;
+  }
+  $('k-day').textContent = cap(fDow.format(d));
+  $('k-main').textContent = fDate.format(d) + ' M';
+  $('k-other').textContent = hijriText(toHijri(d));
+  const g = diff(t, d);
+  $('k-gap').textContent = g === 0 ? 'Hari ini' : `${num(Math.abs(g))} hari ${g < 0 ? 'yang lalu' : 'lagi'}`;
+  $('k-ymd').textContent = g === 0 ? '–' : ymdText(breakdown(g < 0 ? d : t, g < 0 ? t : d)) + (g < 0 ? ' lalu' : ' lagi');
+  $('k-weton').textContent = weton(d);
+  $('k-shio').textContent = shio(d);
+  $('k-zod').textContent = zodiak(d);
+  return d;
+}
+document.querySelectorAll('#k-mode button').forEach(b => b.addEventListener('click', () => {
+  const cur = kDate();
+  kMode = b.dataset.k; state.inputs.kMode = kMode; save();
+  if (cur instanceof Date) { if (kMode === 'h') setHijriInputs(cur); else { $('k-m').value = iso(cur); store('k-m'); } }
+  syncKMode(); calcKalender();
+}));
+['k-m', 'k-hd', 'k-hm', 'k-hy'].forEach(id => $(id).addEventListener('input', () => { store(id); calcKalender(); }));
+$('k-now').addEventListener('click', () => { $('k-m').value = todayISO(); store('k-m'); setHijriInputs(today()); calcKalender(); });
+$('k-save').addEventListener('click', () => {
+  const d = calcKalender(); if (!(d instanceof Date)) return toast('Isi tanggal yang benar dulu');
+  openSheet(null, { date: iso(d) });
+});
+$('k-m').value = todayISO();
+setHijriInputs(today());
+remember(['k-m', 'k-hd', 'k-hm', 'k-hy']);
+syncKMode();
 
 // ===== Mulai =====
 $('s-a').value = '2026-02-02'; $('s-b').value = '2026-12-05';
